@@ -11,7 +11,8 @@ from .binaries import dwarfs_executable
 from .hooks import run_hook
 from .models import TargetPaths
 
-MKDWARFS_EXCLUDE_FILTERS: list[str] = []  # passed as --filter=<pattern> to mkdwarfs
+# passed as --filter=<rule> to mkdwarfs
+MKDWARFS_EXCLUDE_FILTERS: tuple[str, ...] = ("- /dosdevices/",)
 
 _REV_RE = re.compile(r"^(?P<target>.+)-rev(?P<rev>\d+)\.dfs$")
 

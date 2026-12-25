@@ -297,6 +297,8 @@ def main(argv: list[str] | None = None) -> None:
     signal.signal(signal.SIGTERM, _raise_keyboard_interrupt)
     try:
         _main(argv)
+    except hooks_mod.HookError as exc:
+        sys.exit(f"dfsmount: stopped: {exc}")
     except KeyboardInterrupt:
         print("\ndfsmount: stopped")
         sys.exit(130)

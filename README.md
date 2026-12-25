@@ -161,9 +161,8 @@ instead of leaving that information only in Lutris's own database. The
 `dfsmount/hooks/lutris/config-to-database-fields.yaml` back out to
 register the game: `directory` is set from the mount path, `configpath`
 from the identity field's value (whichever config field maps to the
-database's `slug` column), and `installed` is always set to `1`. Artwork
-under `.dfsmount/art/` is installed as-is — whatever files are present are
-what gets restored. This makes an archive self-contained: it can be
+database's `slug` column), and `installed` is always set to `1`. Cover, banner and icon
+under `.dfsmount/art/` are all required and installed as-is. This makes an archive self-contained: it can be
 installed into Lutris on a different machine. See
 `dfsmount/hooks/lutris/_lutris_common.py`.
 
@@ -186,6 +185,11 @@ at install time rather than read from config.yml (`directory`,
 
 ## Notes
 
+- `pack`/`repack` stop if the Lutris YAML, slug, or any of cover, banner and
+  icon is unavailable; `repack` may reuse art already in the archive.
+  `install` requires all three in the archive.
+- The top-level `dosdevices/` directory is never archived.
+- A failing hook stops the action.
 - `mount`/`unmount`/`repack` operate per-game, not per-launcher.
 - Archives are revisioned: `mygame-rev1.dfs`, `mygame-rev2.dfs`, ... Older
   revisions are left on disk; delete them yourself to reclaim space.

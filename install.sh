@@ -9,9 +9,37 @@ REPO_URL="https://github.com/dux119-cmd/dfsmount.git"
 INSTALL_DIR="${DFSMOUNT_INSTALL_DIR:-$HOME/.local/share/dfsmount}"
 CONFIG_PATH="$HOME/.config/dfsmount.yaml"
 
+repo_git() {
+    git -C "$INSTALL_DIR" -c user.name=dfsmount -c user.email=dfsmount@localhost "$@"
+}
+
+# Fetch and reset rather than pull, so rewritten upstream history, local
+# edits or a detached HEAD can't block an update.
+update_checkout() {
+    local current latest
+    repo_git remote set-url origin "$REPO_URL"
+    repo_git fetch --depth 1 origin HEAD
+    current="$(repo_git rev-parse HEAD)"
+    latest="$(repo_git rev-parse FETCH_HEAD)"
+
+    if [ -n "$(repo_git status --porcelain --untracked-files=no)" ]; then
+        repo_git stash push --quiet
+        echo "dfsmount: local edits saved (see: git -C $INSTALL_DIR stash list)"
+    fi
+
+    if [ "$current" = "$latest" ]; then
+        echo "dfsmount: already up to date (${current:0:7})"
+        return
+    fi
+
+    repo_git update-ref refs/dfsmount/previous "$current"
+    repo_git reset --hard --quiet "$latest"
+    echo "dfsmount: updated ${current:0:7} -> ${latest:0:7}"
+}
+
 if [ -d "$INSTALL_DIR/.git" ]; then
-    echo "dfsmount: updating existing checkout at $INSTALL_DIR"
-    git -C "$INSTALL_DIR" pull --ff-only
+    echo "dfsmount: checking for updates in $INSTALL_DIR"
+    update_checkout
 else
     echo "dfsmount: cloning to $INSTALL_DIR"
     git clone --depth 1 "$REPO_URL" "$INSTALL_DIR"
@@ -29,6 +57,8 @@ if [ ! -f "$CONFIG_PATH" ]; then
 fi
 
 "$INSTALL_DIR/dfsmount" service-install
+# "enable --now" leaves a running service on the old code.
+systemctl --user restart dfsmount.service
 
 cat <<EOF
 

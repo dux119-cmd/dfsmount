@@ -6,9 +6,8 @@ Reads .dfsmount/config.yml's "game:" section (fields listed in
 config-to-database-fields.yaml), restores it to mount_dir, and writes the
 Lutris config, pga.db row, and artwork. `directory` is set from mount_dir
 and `configpath` from the identity field's value (normally the slug);
-whatever art files are present under .dfsmount/art/ are installed as-is.
-Exits 0 if there's no captured metadata, or if the game is already
-installed.
+the art under .dfsmount/art/ is installed as-is. Exits 1 if the captured
+YAML, slug or any artwork is missing; 0 if the game is already installed.
 """
 
 from __future__ import annotations
@@ -38,8 +37,6 @@ from _lutris_common import (  # noqa: E402
 def install_artwork(mount_dir: Path, paths: LutrisPaths, slug: str) -> None:
     for name, stem in artwork_paths(paths, slug).items():
         source = find_dfsmount_art(mount_dir, name)
-        if source is None:
-            continue
         destination = Path(f"{stem}{source.suffix}")
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
@@ -53,10 +50,8 @@ def main() -> int:
     mount_dir = Path(sys.argv[1]).resolve()
     captured = dfsmount_config_path(mount_dir)
     if not captured.exists():
-        print(
-            f"install: no Lutris metadata under {mount_dir}, skipping", file=sys.stderr
-        )
-        return 0
+        print(f"install: error: Lutris YAML not found: {captured}", file=sys.stderr)
+        return 1
 
     config_text = captured.read_text(encoding="utf-8")
     fields = parse_game_section(config_text)
@@ -64,8 +59,8 @@ def main() -> int:
     identity_field = config_identity_field(field_map)
     slug = fields.get(identity_field) if identity_field else None
     if not slug:
-        print(f"install: {captured} has no identity field, skipping", file=sys.stderr)
-        return 0
+        print(f"install: error: {captured} has no slug", file=sys.stderr)
+        return 1
 
     paths = LutrisPaths.for_home(Path.home())
 
@@ -81,6 +76,18 @@ def main() -> int:
                 )
                 return 0
             existing_id = row["id"]
+
+    missing = [
+        name
+        for name in artwork_paths(paths, slug)
+        if find_dfsmount_art(mount_dir, name) is None
+    ]
+    if missing:
+        print(
+            f"install: error: archive is missing artwork: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 1
 
     config_text = config_text.replace(ROOT_PLACEHOLDER, str(mount_dir))
     config_file_path = config_path(paths, slug)

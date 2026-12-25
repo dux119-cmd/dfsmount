@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import os
 import pwd
+import re
 import sqlite3
 import time
+import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -89,6 +91,13 @@ class LutrisPaths:
             icons_dir=home / ".local/share/icons/hicolor/128x128/apps",
             system_yml_path=lutris_dir / "system.yml",
         )
+
+
+def slugify(name: str) -> str:
+    """Modelled on Lutris's own slugs; empty if nothing usable remains."""
+    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    words = re.sub(r"[^\w\s-]", "", ascii_name).strip().lower()
+    return re.sub(r"[-\s]+", "-", words)
 
 
 def config_path(paths: LutrisPaths, configpath: str) -> Path:
@@ -266,7 +275,6 @@ EXCLUDED_GAME_PATHS = frozenset(
         f"drive_c/users/{pwd.getpwuid(os.getuid()).pw_name}",
     }
 )
-DOSDEVICES_DIR = "dosdevices"
 
 
 def strip_config_keys(text: str, excluded_keys: frozenset[str] | None = None) -> str:

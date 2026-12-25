@@ -1,4 +1,4 @@
-"""Run user-configured shell hooks. Failures are logged, never fatal."""
+"""Run user-configured shell hooks. A failing hook raises HookError."""
 
 from __future__ import annotations
 
@@ -8,6 +8,10 @@ from pathlib import Path
 
 _BUILTIN_PREFIX = "builtin:"
 _HOOKS_DIR = Path(__file__).resolve().parent / "hooks"
+
+
+class HookError(RuntimeError):
+    pass
 
 
 def _resolve_builtin(token: str) -> str:
@@ -33,7 +37,6 @@ def _run_one(command: str, *args: Path) -> None:
     try:
         result = subprocess.run(argv, check=False)
     except OSError as exc:
-        print(f"[dfsmount] hook {command!r} failed to run: {exc}")
-        return
+        raise HookError(f"hook {command!r} failed to run: {exc}") from exc
     if result.returncode != 0:
-        print(f"[dfsmount] hook {command!r} exited {result.returncode}")
+        raise HookError(f"hook {command!r} exited {result.returncode}")
