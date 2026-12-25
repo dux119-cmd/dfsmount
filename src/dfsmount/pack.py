@@ -77,9 +77,17 @@ def create_pack(paths: TargetPaths, source_dir: Path) -> Path:
         command.append(f"--filter={pattern}")
     command += [
         "--force",
+        "--no-create-timestamp",
+        "--pack-metadata=all",
+        "--set-owner=0",
+        "--set-group=0",
+        "--categorize=pcmaudio",
         "--progress=simple",
-        "--categorize",
         "--no-history",
+        "-W6",
+        "-w4",
+        "-B0",
+        "-S23",
         "--compression=zstd:level=12:wlog=27:strat=3",
         f"--input={source_dir}",
         f"--output={temp_output}",

@@ -43,11 +43,11 @@ def mount(paths: TargetPaths) -> None:
             [
                 dwarfs,
                 "-o",
-                f"workers={os.cpu_count() or 1}",
+                "workers=1",
                 "-o",
                 "block_allocator=mmap",
                 "-o",
-                "readahead=8M",
+                "readahead=32K",
                 str(pack_file),
                 str(paths.ro_mount),
             ],
