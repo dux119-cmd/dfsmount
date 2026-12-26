@@ -22,6 +22,20 @@ def has_overlay_content(overlay_dir: Path) -> bool:
     return overlay_dir.is_dir() and any(overlay_dir.iterdir())
 
 
+def run_command(command: list[str]) -> None:
+    message = (
+        f"UID={os.getuid()} EUID={os.geteuid()} "
+        f"GID={os.getgid()} EGID={os.getegid()}\n"
+        f"Running: {shlex.join(command)}"
+    )
+    print(message, flush=True)
+
+    with open("/tmp/log.txt", "a", encoding="utf-8") as log:
+        print(message, file=log, flush=True)
+
+    subprocess.run(command, check=True)
+
+
 def mount(paths: TargetPaths) -> None:
     dwarfs = dwarfs_executable("dwarfs")
     require_executable("fuse-overlayfs")
@@ -55,8 +69,7 @@ def mount(paths: TargetPaths) -> None:
             str(pack_file),
             str(paths.ro_mount),
         ]
-        print(f"Running: {shlex.join(command)}", flush=True)
-        subprocess.run(command, check=True)
+        run_command(command)
 
     if not is_mounted(paths.mount_dir):
         command = [
@@ -65,8 +78,7 @@ def mount(paths: TargetPaths) -> None:
             f"lowerdir={paths.ro_mount},upperdir={paths.upper},workdir={paths.work}",
             str(paths.mount_dir),
         ]
-        print(f"Running: {shlex.join(command)}", flush=True)
-        subprocess.run(command, check=True)
+        run_command(command)
 
 
 def unmount(paths: TargetPaths) -> None:
