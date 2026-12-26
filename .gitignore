@@ -1,5 +1,6 @@
 # dwarfs binaries
 /dfsmount/bin/
+/src/dfsmount/bin/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
