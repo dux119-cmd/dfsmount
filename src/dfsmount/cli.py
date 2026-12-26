@@ -9,7 +9,8 @@
 
 Invocation: `dfsmount [launcher] <action> [target] [options]`. Launcher can
 be omitted if only one is configured. `service`/`service-install`/
-`service-remove`/`fetch-binaries`/`install-bin` take no launcher. Omitting
+`service-remove`/`service-regenerate`/`fetch-binaries`/`install-bin` take no
+launcher. Omitting
 `target` where one applies lists names instead of acting.
 """
 
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 from types import FrameType
 
-from . import bin_link, service
+from . import bin_link, exclusions, regenerate, service, units
 from . import binaries as binaries_mod
 from . import hooks as hooks_mod
 from . import mount as mount_mod
@@ -41,6 +42,7 @@ from .models import LauncherConfig, ServiceConfig, TargetPaths
 SETUP_COMMANDS = (
     "service-install",
     "service-remove",
+    "service-regenerate",
     "fetch-binaries",
     "install-bin",
 )
@@ -188,30 +190,44 @@ def _install_targets(launcher: LauncherConfig, target: str) -> list[str]:
     return [target]
 
 
-def _run_install_hook(
-    launcher: LauncherConfig, target: str, hook_name: str, verb: str
-) -> None:
-    for name in _install_targets(launcher, target):
-        paths = TargetPaths.for_target(launcher, name)
-        mount_mod.mount(paths)
-        hooks_mod.run_hook(getattr(paths.hooks, hook_name), paths.mount_dir)
-        if hook_name == "remove":
-            mount_mod.unmount(paths)
-        print(f"{verb} {name}")
+def _install_game(paths: TargetPaths) -> None:
+    mount_mod.mount(paths)
+    hooks_mod.run_hook(paths.hooks.install, paths.mount_dir)
+    exclusions.include(paths)
+
+
+def _remove_game(paths: TargetPaths) -> None:
+    mount_mod.mount(paths)  # the remove hook reads from the mounted game
+    hooks_mod.run_hook(paths.hooks.remove, paths.mount_dir)
+    exclusions.exclude(paths)  # first, so the service can't re-add the units
+    units.unregister(paths)
+    mount_mod.unmount(paths)
 
 
 def cmd_install(launcher: LauncherConfig, args: argparse.Namespace) -> None:
     if args.target is None:
         _list_available(launcher)
         return
-    _run_install_hook(launcher, args.target, "install", "installed")
+    for name in _install_targets(launcher, args.target):
+        _install_game(TargetPaths.for_target(launcher, name))
+        print(f"installed {name}")
 
 
 def cmd_remove(launcher: LauncherConfig, args: argparse.Namespace) -> None:
     if args.target is None:
         _list_available(launcher)
         return
-    _run_install_hook(launcher, args.target, "remove", "removed")
+    for name in _install_targets(launcher, args.target):
+        _remove_game(TargetPaths.for_target(launcher, name))
+        print(f"removed {name}")
+
+
+def cmd_service_regenerate(config: ServiceConfig) -> None:
+    rewritten, removed = regenerate.regenerate_units(config)
+    for name in rewritten:
+        print(f"regenerated {name}")
+    for name in removed:
+        print(f"removed stale {name}")
 
 
 def cmd_fetch_binaries(args: argparse.Namespace) -> None:
@@ -343,6 +359,13 @@ def _main(argv: list[str] | None) -> None:
             service.install_service()
         else:
             service.remove_service()
+        return
+
+    if rest[0] == "service-regenerate":
+        argparse.ArgumentParser(
+            prog="dfsmount service-regenerate", add_help=True
+        ).parse_args(rest[1:])
+        cmd_service_regenerate(load_config(config_path))
         return
 
     if rest[0] == "fetch-binaries":

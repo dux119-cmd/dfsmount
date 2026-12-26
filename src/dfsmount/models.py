@@ -40,6 +40,11 @@ class TargetPaths:
     work: Path  # overlay workdir
     hooks: LauncherHooks = field(default_factory=LauncherHooks)
 
+    @property
+    def removed_marker(self) -> Path:
+        # Beside the overlay tree, which is purged on unmount.
+        return self.upper.parent.with_name(f"{self.target}.removed")
+
     @staticmethod
     def for_target(launcher: LauncherConfig, target: str) -> TargetPaths:
         return TargetPaths(

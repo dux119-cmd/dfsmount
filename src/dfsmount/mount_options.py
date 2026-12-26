@@ -9,9 +9,9 @@ from .binaries import dwarfs_executable
 from .models import TargetPaths
 
 OVERLAY_EXECUTABLE = "fuse-overlayfs"
-DWARFS_WORKERS = os.cpu_count() or 2
+DWARFS_WORKERS = 1
 DWARFS_BLOCK_ALLOCATOR = "mmap"
-DWARFS_READAHEAD = "8M"
+DWARFS_READAHEAD = "32K"
 
 
 def dwarfs_command(paths: TargetPaths, pack_file: Path) -> tuple[str, ...]:

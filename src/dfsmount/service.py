@@ -16,10 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .config import load_config, require_executable
+from .exclusions import active_targets
 from .launcher import is_launcher_running
 from .models import LauncherConfig, ServiceConfig, TargetPaths
 from .mount import cleanup_unmounted
-from .pack import discover_targets, latest_pack
+from .pack import latest_pack
 from .systemd import (
     UNIT_DIR,
     daemon_reload,
@@ -34,6 +35,7 @@ from .systemd import (
     unit_names,
     write_units,
 )
+from .units import unregister
 
 SERVICE_UNIT_NAME = "dfsmount.service"
 
@@ -131,7 +133,7 @@ def _resolve_owners(config: ServiceConfig) -> dict[tuple[Path, str], str]:
     for launcher in config.launchers:
         if not is_launcher_running(launcher.name):
             continue
-        for target in discover_targets(launcher.archives_dir):
+        for target in active_targets(launcher):
             owners.setdefault((launcher.archives_dir, target), launcher.name)
     return owners
 
@@ -141,7 +143,7 @@ def _reconcile_launcher(
     state: _LauncherState,
     owners: dict[tuple[Path, str], str],
 ) -> None:
-    current = discover_targets(launcher.archives_dir)
+    current = active_targets(launcher)
     running = is_launcher_running(launcher.name)
 
     for target in current - state.targets:
@@ -170,7 +172,7 @@ def _valid_owners(config: ServiceConfig) -> set[str]:
     return {
         owner_tag(launcher.name, target)
         for launcher in config.launchers
-        for target in discover_targets(launcher.archives_dir)
+        for target in active_targets(launcher)
         if latest_pack(TargetPaths.for_target(launcher, target)) is not None
     }
 
@@ -201,8 +203,7 @@ def _add_target(launcher: LauncherConfig, target: str) -> None:
 
 def _remove_target(launcher: LauncherConfig, target: str) -> None:
     paths = TargetPaths.for_target(launcher, target)
-    remove_units(unit_names(paths).all_names())
-    daemon_reload()
+    unregister(paths)
     cleanup_unmounted(paths)
     print(f"[dfsmount] {launcher.name}/{target}: removed mount units")
 

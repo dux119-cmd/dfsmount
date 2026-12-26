@@ -118,7 +118,7 @@ dfsmount lutris repack mygame                        # bake live changes into a 
 dfsmount lutris status mygame
 dfsmount lutris install mygame                       # register with the launcher
 dfsmount lutris install all
-dfsmount lutris remove mygame                        # remove from the launcher
+dfsmount lutris remove mygame                        # remove, unmount, stop auto-mounting
 ```
 
 Run `dfsmount service` as a background process (see below) and mounting
@@ -131,6 +131,7 @@ commands above are for manual control and debugging.
 dfsmount service-install   # writes ~/.config/systemd/user/dfsmount.service,
                             # daemon-reloads, and starts it
 dfsmount service-remove    # stops and removes it
+dfsmount service-regenerate  # rewrites installed mount units
 ```
 
 `service-install` writes a unit equivalent to:
@@ -190,6 +191,8 @@ at install time rather than read from config.yml (`directory`,
   `install` requires all three in the archive.
 - The top-level `dosdevices/` directory is never archived.
 - A failing hook stops the action.
+- A removed game keeps its archive but isn't auto-mounted again until you
+  `install` it.
 - `mount`/`unmount`/`repack` operate per-game, not per-launcher.
 - Archives are revisioned: `mygame-rev1.dfs`, `mygame-rev2.dfs`, ... Older
   revisions are left on disk; delete them yourself to reclaim space.

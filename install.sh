@@ -56,6 +56,7 @@ if [ ! -f "$CONFIG_PATH" ]; then
     echo "dfsmount: wrote starter config to $CONFIG_PATH"
 fi
 
+"$INSTALL_DIR/dfsmount" service-regenerate
 "$INSTALL_DIR/dfsmount" service-install
 # "enable --now" leaves a running service on the old code.
 systemctl --user restart dfsmount.service

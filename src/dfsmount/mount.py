@@ -7,6 +7,7 @@ import shlex
 import shutil
 import subprocess
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
 
 from .binaries import dwarfs_executable
@@ -84,9 +85,9 @@ def _remove_empty_mount_dir(paths: TargetPaths) -> None:
     """Drop the now-unused mount point dir, once confirmed unmounted and empty."""
     if is_mounted(paths.mount_dir) or not paths.mount_dir.is_dir():
         return
-    if any(paths.mount_dir.iterdir()):
-        return
-    paths.mount_dir.rmdir()
+    with suppress(FileNotFoundError):  # the service may be cleaning up too
+        if not any(paths.mount_dir.iterdir()):
+            paths.mount_dir.rmdir()
 
 
 def _remove_overlay_tree_if_empty(paths: TargetPaths) -> None:
