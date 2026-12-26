@@ -19,6 +19,8 @@ from __future__ import annotations
 import argparse
 import signal
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
 
@@ -190,10 +192,22 @@ def _install_targets(launcher: LauncherConfig, target: str) -> list[str]:
     return [target]
 
 
-def _install_game(paths: TargetPaths) -> None:
+@contextmanager
+def _temporarily_mounted(paths: TargetPaths) -> Iterator[None]:
+    """Mount for the duration; a mount that already existed is left in place."""
+    was_mounted = mount_mod.is_mounted(paths.mount_dir)
     mount_mod.mount(paths)
-    hooks_mod.run_hook(paths.hooks.install, paths.mount_dir)
-    exclusions.include(paths)
+    try:
+        yield
+    finally:
+        if not was_mounted:
+            mount_mod.unmount(paths)
+
+
+def _install_game(paths: TargetPaths) -> None:
+    with _temporarily_mounted(paths):
+        hooks_mod.run_hook(paths.hooks.install, paths.mount_dir)
+    exclusions.include(paths)  # last, so the service registers it unmounted
 
 
 def _remove_game(paths: TargetPaths) -> None:

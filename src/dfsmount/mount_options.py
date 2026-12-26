@@ -9,7 +9,7 @@ from .binaries import dwarfs_executable
 from .models import TargetPaths
 
 OVERLAY_EXECUTABLE = "fuse-overlayfs"
-DWARFS_WORKERS = 1
+DWARFS_WORKERS = os.cpu_count() or 2
 DWARFS_BLOCK_ALLOCATOR = "mmap"
 DWARFS_READAHEAD = "32K"
 

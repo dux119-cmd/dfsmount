@@ -57,6 +57,8 @@ if [ ! -f "$CONFIG_PATH" ]; then
 fi
 
 "$INSTALL_DIR/dfsmount" service-regenerate
+# clear a previous crash loop, which would otherwise block the restart
+systemctl --user reset-failed dfsmount.service 2>/dev/null || true
 "$INSTALL_DIR/dfsmount" service-install
 # "enable --now" leaves a running service on the old code.
 systemctl --user restart dfsmount.service

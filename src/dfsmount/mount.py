@@ -35,6 +35,15 @@ def run_command(command: Sequence[str]) -> None:
     subprocess.run(command, check=True)
 
 
+def prepare_directories(paths: TargetPaths) -> None:
+    """Create any missing mount directories, leaving live mounts untouched."""
+    for directory in (paths.ro_mount, paths.upper, paths.work, paths.mount_dir):
+        if is_mounted(directory):
+            continue  # chmod fails on the read-only dwarfs mount
+        directory.mkdir(parents=True, exist_ok=True)
+        directory.chmod(0o755)
+
+
 def mount(paths: TargetPaths) -> None:
     dwarfs_executable("dwarfs")  # fail fast, before touching the filesystem
     require_executable(OVERLAY_EXECUTABLE)
@@ -48,9 +57,7 @@ def mount(paths: TargetPaths) -> None:
             f"no pack found for target {paths.target!r} in {paths.archives_dir}"
         )
 
-    for directory in (paths.ro_mount, paths.upper, paths.work, paths.mount_dir):
-        directory.mkdir(parents=True, exist_ok=True)
-        directory.chmod(0o755)
+    prepare_directories(paths)
 
     if not is_mounted(paths.ro_mount):
         run_command(dwarfs_command(paths, pack_file))

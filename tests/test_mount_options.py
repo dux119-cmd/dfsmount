@@ -21,7 +21,7 @@ class MountOptionsTest(unittest.TestCase):
             command,
             (
                 "/bin/dwarfs",
-                "-o", "workers=1",
+                "-o", f"workers={mount_options.DWARFS_WORKERS}",
                 "-o", "uid=1001",
                 "-o", "gid=1002",
                 "-o", "block_allocator=mmap",

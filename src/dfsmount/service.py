@@ -19,7 +19,7 @@ from .config import load_config, require_executable
 from .exclusions import active_targets
 from .launcher import is_launcher_running
 from .models import LauncherConfig, ServiceConfig, TargetPaths
-from .mount import cleanup_unmounted
+from .mount import cleanup_unmounted, prepare_directories
 from .pack import latest_pack
 from .systemd import (
     UNIT_DIR,
@@ -193,9 +193,7 @@ def _add_target(launcher: LauncherConfig, target: str) -> None:
     pack_file = latest_pack(paths)
     if pack_file is None:
         return
-    for directory in (paths.ro_mount, paths.upper, paths.work, paths.mount_dir):
-        directory.mkdir(parents=True, exist_ok=True)
-        directory.chmod(0o755)
+    prepare_directories(paths)
     write_units(render(paths, pack_file, launcher.name))
     daemon_reload()
     print(f"[dfsmount] {launcher.name}/{target}: registered mount units")
@@ -209,7 +207,9 @@ def _remove_target(launcher: LauncherConfig, target: str) -> None:
 
 
 def _arm_target(launcher: LauncherConfig, target: str) -> None:
-    start_units([unit_names(TargetPaths.for_target(launcher, target)).overlay_mount])
+    paths = TargetPaths.for_target(launcher, target)
+    prepare_directories(paths)  # unmounting purges them
+    start_units([unit_names(paths).overlay_mount])
     print(f"[dfsmount] {launcher.name}/{target}: mounted")
 
 
