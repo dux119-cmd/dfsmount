@@ -18,14 +18,14 @@ found and purged without touching unit files dfsmount didn't create.
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
+from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 
-from .binaries import dwarfs_executable
 from .models import TargetPaths, TargetUnits
+from .mount_options import OVERLAY_EXECUTABLE, dwarfs_command, overlay_options
 
 OWNER_KEY = "X-Dfsmount-Owner"
 UNIT_DIR = Path.home() / ".config" / "systemd" / "user"
@@ -53,12 +53,20 @@ def unit_names(paths: TargetPaths) -> TargetUnits:
     )
 
 
-def _dwarfs_mount_command(paths: TargetPaths, pack_path: Path) -> str:
-    dwarfs = dwarfs_executable("dwarfs")
-    return (
-        f"{dwarfs} -o workers={os.cpu_count() or 1} -o block_allocator=mmap "
-        f"-o readahead=8M {pack_path} {paths.ro_mount}"
-    )
+def _escape_specifiers(value: str) -> str:
+    return value.replace("%", "%%")
+
+
+def _quote_exec_arg(arg: str) -> str:
+    """Make systemd pass `arg` through verbatim, as subprocess does for the CLI."""
+    escaped = arg.replace("\\", "\\\\").replace('"', '\\"').replace("$", "$$")
+    escaped = _escape_specifiers(escaped)
+    needs_quotes = any(char.isspace() or char in "\"'\\;" for char in arg)
+    return f'"{escaped}"' if needs_quotes else escaped
+
+
+def _exec_line(command: Sequence[str]) -> str:
+    return " ".join(map(_quote_exec_arg, command))
 
 
 def _dwarfs_service_unit(paths: TargetPaths, pack_path: Path, owner: str) -> str:
@@ -71,8 +79,8 @@ def _dwarfs_service_unit(paths: TargetPaths, pack_path: Path, owner: str) -> str
         "[Service]\n"
         "Type=oneshot\n"
         "RemainAfterExit=yes\n"
-        f"ExecStart={_dwarfs_mount_command(paths, pack_path)}\n"
-        f"ExecStop={umount} {paths.ro_mount}\n"
+        f"ExecStart={_exec_line(dwarfs_command(paths, pack_path))}\n"
+        f"ExecStop={_exec_line((umount, str(paths.ro_mount)))}\n"
     )
 
 
@@ -84,11 +92,10 @@ def _overlay_mount_unit(paths: TargetPaths, dwarfs_service: str, owner: str) -> 
         f"Requires={dwarfs_service}\n"
         f"After={dwarfs_service}\n\n"
         "[Mount]\n"
-        "What=fuse-overlayfs\n"
+        f"What={OVERLAY_EXECUTABLE}\n"
         f"Where={paths.mount_dir}\n"
         "Type=fuse\n"
-        f"Options=lowerdir={paths.ro_mount},upperdir={paths.upper},"
-        f"workdir={paths.work}\n"
+        f"Options={_escape_specifiers(overlay_options(paths))}\n"
     )
 
 

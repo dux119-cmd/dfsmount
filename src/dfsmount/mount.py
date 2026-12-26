@@ -6,11 +6,13 @@ import os
 import shlex
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 
 from .binaries import dwarfs_executable
 from .config import require_executable
 from .models import TargetPaths
+from .mount_options import OVERLAY_EXECUTABLE, dwarfs_command, overlay_command
 from .pack import latest_pack
 
 
@@ -22,23 +24,19 @@ def has_overlay_content(overlay_dir: Path) -> bool:
     return overlay_dir.is_dir() and any(overlay_dir.iterdir())
 
 
-def run_command(command: list[str]) -> None:
+def run_command(command: Sequence[str]) -> None:
     message = (
         f"UID={os.getuid()} EUID={os.geteuid()} "
         f"GID={os.getgid()} EGID={os.getegid()}\n"
         f"Running: {shlex.join(command)}"
     )
     print(message, flush=True)
-
-    with open("/tmp/log.txt", "a", encoding="utf-8") as log:
-        print(message, file=log, flush=True)
-
     subprocess.run(command, check=True)
 
 
 def mount(paths: TargetPaths) -> None:
-    dwarfs = dwarfs_executable("dwarfs")
-    require_executable("fuse-overlayfs")
+    dwarfs_executable("dwarfs")  # fail fast, before touching the filesystem
+    require_executable(OVERLAY_EXECUTABLE)
 
     if is_mounted(paths.mount_dir):
         return
@@ -54,31 +52,10 @@ def mount(paths: TargetPaths) -> None:
         directory.chmod(0o755)
 
     if not is_mounted(paths.ro_mount):
-        command = [
-            dwarfs,
-            "-o",
-            "workers=1",
-            "-o",
-            f"uid={os.getuid()}",
-            "-o",
-            f"gid={os.getgid()}",
-            "-o",
-            "block_allocator=mmap",
-            "-o",
-            "readahead=32K",
-            str(pack_file),
-            str(paths.ro_mount),
-        ]
-        run_command(command)
+        run_command(dwarfs_command(paths, pack_file))
 
     if not is_mounted(paths.mount_dir):
-        command = [
-            "fuse-overlayfs",
-            "-o",
-            f"lowerdir={paths.ro_mount},upperdir={paths.upper},workdir={paths.work}",
-            str(paths.mount_dir),
-        ]
-        run_command(command)
+        run_command(overlay_command(paths))
 
 
 def unmount(paths: TargetPaths) -> None:
