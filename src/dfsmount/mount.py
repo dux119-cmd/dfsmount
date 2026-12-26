@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -39,34 +40,33 @@ def mount(paths: TargetPaths) -> None:
         directory.chmod(0o755)
 
     if not is_mounted(paths.ro_mount):
-        subprocess.run(
-            [
-                dwarfs,
-                "-o",
-                "workers=1",
-                "-o",
-                f"uid={os.getuid()}",
-                "-o",
-                f"gid={os.getgid()}",
-                "-o",
-                "block_allocator=mmap",
-                "-o",
-                "readahead=32K",
-                str(pack_file),
-                str(paths.ro_mount),
-            ],
-            check=True,
-        )
+        command = [
+            dwarfs,
+            "-o",
+            "workers=1",
+            "-o",
+            f"uid={os.getuid()}",
+            "-o",
+            f"gid={os.getgid()}",
+            "-o",
+            "block_allocator=mmap",
+            "-o",
+            "readahead=32K",
+            str(pack_file),
+            str(paths.ro_mount),
+        ]
+        print(f"Running: {shlex.join(command)}", flush=True)
+        subprocess.run(command, check=True)
 
-    subprocess.run(
-        [
+    if not is_mounted(paths.mount_dir):
+        command = [
             "fuse-overlayfs",
             "-o",
             f"lowerdir={paths.ro_mount},upperdir={paths.upper},workdir={paths.work}",
             str(paths.mount_dir),
-        ],
-        check=True,
-    )
+        ]
+        print(f"Running: {shlex.join(command)}", flush=True)
+        subprocess.run(command, check=True)
 
 
 def unmount(paths: TargetPaths) -> None:
